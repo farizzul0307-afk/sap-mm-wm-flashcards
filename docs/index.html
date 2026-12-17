@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAP MM and WM flashcards</title>
+<style>
+:root{--bg:#fafaf8;--fg:#1d1d1b;--muted:#6b6b66;--card:#fff;--line:#e4e3dd;--acc:#0072B2}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--fg:#ecebe6;--muted:#9a9990;--card:#1e1e1c;--line:#33332f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:.2rem 0}.lead{color:var(--muted);margin:.2rem 0 1rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+select,button{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+#card{background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:200px;padding:24px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;cursor:pointer;margin:12px 0;font-size:1.25rem}
+#card small{color:var(--muted);font-size:.8rem;margin-top:12px}
+.tag{color:var(--muted);font-size:.8rem}
+.note{color:var(--muted);font-size:.8rem}
+</style>
+</head>
+<body>
+<main>
+<h1>SAP MM and WM flashcards</h1>
+<p class="lead">Revision cards for materials management and warehouse management basics: transaction codes, movement types and terms. Click the card to flip it. Mark each card so the cards you miss come back.</p>
+<div class="row">
+  <label>Topic <select id="topic"></select></label>
+  <label>Direction <select id="dir"><option value="0">Question first</option><option value="1">Answer first</option></select></label>
+  <button id="shuffle">Shuffle</button><button id="reset">Reset progress</button>
+</div>
+<div class="tag" id="meta"></div>
+<div id="card" tabindex="0" role="button" aria-label="Flip card"></div>
+<div class="row"><button id="miss">Missed it</button><button id="got" class="primary">Got it</button><span id="stat" class="note"></span></div>
+<p class="note">These cards cover common standard SAP ERP content. Screen layouts, transaction codes and movement types can differ by release (ECC, S/4HANA) and by how a company configured the system, so confirm anything important in a real system or in SAP's own help. This is revision material, not official SAP documentation. Not affiliated with SAP.</p>
+</main>
+<script>
+const DECK=[
+["Procurement","Transaction to create a purchase order","ME21N"],
+["Procurement","Transaction to display a purchase order","ME23N"],
+["Procurement","Transaction to create a purchase requisition","ME51N"],
+["Procurement","Transaction for invoice verification (logistics)","MIRO"],
+["Procurement","What is a purchase requisition?","An internal request to the purchasing department to buy a material or service."],
+["Procurement","Typical procure-to-pay order of documents","Purchase requisition, purchase order, goods receipt, invoice receipt, payment."],
+["Procurement","What does a three-way match compare?","Purchase order, goods receipt and vendor invoice."],
+["Inventory","Transaction used to post goods movements (receipt, issue, transfer)","MIGO"],
+["Inventory","Stock overview for a material by plant and storage location","MMBE"],
+["Inventory","List of material documents for a material","MB51"],
+["Inventory","Stock requirements list (supply and demand)","MD04"],
+["Inventory","Movement type 101","Goods receipt for a purchase order."],
+["Inventory","Movement type 261","Goods issue to an order, such as a production order."],
+["Inventory","Movement type 301","Transfer posting plant to plant, one step."],
+["Inventory","Movement type 311","Transfer posting storage location to storage location, one step."],
+["Inventory","Movement type 601","Goods issue for a delivery."],
+["Inventory","What is a material document?","The record created when a goods movement is posted; it is the proof of the stock change."],
+["Master data","Transaction to create a material master","MM01"],
+["Master data","Transaction to display a material master","MM03"],
+["Master data","Organisational level a plant belongs to","Company code (a plant is assigned to one company code)."],
+["Master data","What is a storage location?","A place within a plant where stock is kept; stock is managed per storage location."],
+["Master data","What is a material type?","A grouping such as raw material or finished product that controls which fields and views a material uses."],
+["Warehouse (WM)","Transaction to create a transfer order","LT01"],
+["Warehouse (WM)","Transaction to create a storage bin","LS01N"],
+["Warehouse (WM)","Transaction for stock per storage bin","LX02"],
+["Warehouse (WM)","What is a storage bin?","The smallest addressable place in a warehouse where goods are stored."],
+["Warehouse (WM)","What is a transfer order?","A document that instructs warehouse staff to move goods from one bin to another."],
+["Warehouse (WM)","What is a transfer requirement?","A request to move goods that the warehouse turns into a transfer order."],
+["Warehouse (WM)","Difference between IM and WM stock","IM (inventory management) tracks quantity and value by plant and storage location; WM tracks the exact storage bin."]
+];
+const $=id=>document.getElementById(id);
+const KEY="sap-flash-v1";
+let prog={};try{prog=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(prog))}catch(e){}}
+const topics=["All topics",...new Set(DECK.map(c=>c[0]))];
+$("topic").innerHTML=topics.map(t=>`<option>${t}</option>`).join("");
+let order=[],pos=0,flipped=false;
+function build(){const t=$("topic").value;order=DECK.map((c,i)=>i).filter(i=>t==="All topics"||DECK[i][0]===t);
+  // cards not yet known first
+  order.sort((a,b)=>(prog[a]===1)-(prog[b]===1));pos=0;flipped=false;show()}
+function show(){
+  if(!order.length){$("card").textContent="No cards";return}
+  const c=DECK[order[pos]],dir=+$("dir").value,front=dir?c[2]:c[1],back=dir?c[1]:c[2];
+  const el=$("card");el.textContent="";const m=document.createElement("div");m.textContent=flipped?back:front;el.appendChild(m);
+  const s=document.createElement("small");s.textContent=flipped?"Answer. Click to flip back.":"Click to show the answer";el.appendChild(s);
+  $("meta").textContent=c[0]+" · card "+(pos+1)+" of "+order.length;
+  const known=order.filter(i=>prog[i]===1).length;$("stat").textContent=known+" of "+order.length+" marked got it";
+}
+function next(){pos=(pos+1)%order.length;flipped=false;show()}
+$("card").onclick=()=>{flipped=!flipped;show()};
+$("card").onkeydown=e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();$("card").click()}};
+$("got").onclick=()=>{if(!order.length)return;prog[order[pos]]=1;save();next()};
+$("miss").onclick=()=>{if(!order.length)return;prog[order[pos]]=0;save();next()};
+$("shuffle").onclick=()=>{for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}pos=0;flipped=false;show()};
+$("reset").onclick=()=>{prog={};save();build()};
+$("topic").onchange=build;$("dir").onchange=()=>{flipped=false;show()};
+build();
+</script>
+</body>
+</html>
